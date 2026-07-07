@@ -28,7 +28,6 @@ export default function Encuesta() {
   const [empresa, setEmpresa] = useState('')
   const [empresaOtra, setEmpresaOtra] = useState('')
   const [iniciativas, setIniciativas] = useState([emptyIniciativa(), emptyIniciativa(), emptyIniciativa()])
-  const [comentarios, setComentarios] = useState('')
   const [errors, setErrors] = useState({})
   const [loading, setLoading] = useState(false)
   const [enviado, setEnviado] = useState(false)
@@ -88,7 +87,7 @@ export default function Encuesta() {
       nombre: nombre.trim(),
       empresa: empresa === 'Otras' ? (empresaOtra.trim() || 'Otras') : empresa,
       iniciativas: iniciativasValidas,
-      comentarios: comentarios.trim(),
+      comentarios: '',
     }])
 
     setLoading(false)
@@ -259,20 +258,6 @@ export default function Encuesta() {
           <button type="button" className="enc-add-initiative" onClick={addIniciativa}>
             + Agregar otra iniciativa
           </button>
-        </div>
-
-        {/* SECCIÓN 3 */}
-        <div className="enc-section">
-          <p className="enc-section-title">¿Hay algo más que quieras agregar? <em>(opcional)</em></p>
-          <p className="enc-section-sub">Comentarios adicionales, contexto o personas involucradas.</p>
-          <textarea
-            className="enc-textarea"
-            placeholder="Comentarios adicionales..."
-            value={comentarios}
-            onChange={e => setComentarios(e.target.value)}
-            maxLength={400}
-          />
-          <div className="enc-charcount">{comentarios.length} / 400</div>
         </div>
 
         <div className="enc-footer">
