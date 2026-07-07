@@ -114,16 +114,17 @@ export default function Encuesta() {
   return (
     <div className="enc-page">
       <form className="enc-shell" onSubmit={handleSubmit} noValidate>
-        <div className="enc-band" />
-
         <div className="enc-head">
-          <div className="enc-eyebrow">Corporación Jeruth · Digitalización</div>
-          <h1 className="enc-title">Mapeo de Iniciativas de Tecnología y Automatización</h1>
-          <p className="enc-lede">
-            Censo de Iniciativas Tech &amp; Automatización. Esta información nos permite tener visibilidad
-            centralizada de los proyectos digitales en curso o planificados en cada unidad de negocio.
-          </p>
-          <p className="enc-required-note"><span>*</span> Campo obligatorio</p>
+          <div className="enc-head-text">
+            <div className="enc-eyebrow">Corporación Jeruth · Digitalización</div>
+            <h1 className="enc-title">Mapeo de Iniciativas de Tecnología y Automatización</h1>
+            <p className="enc-lede">
+              Censo de Iniciativas Tech &amp; Automatización. Esta información nos permite tener visibilidad
+              centralizada de los proyectos digitales en curso o planificados en cada unidad de negocio.
+            </p>
+            <p className="enc-required-note"><span>*</span> Campo obligatorio</p>
+          </div>
+          <img className="enc-logo-img" src="/logo-jeruth-white.png" alt="Corporación Jeruth" />
         </div>
 
         {/* SECCIÓN 1 */}
