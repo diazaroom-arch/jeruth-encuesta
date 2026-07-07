@@ -3,12 +3,26 @@ import { supabase } from './supabase'
 import * as XLSX from 'xlsx'
 import './Admin.css'
 
+const ADMIN_PASSWORD = 'mejoracontinua123'
+
 export default function Admin() {
+  const [unlocked, setUnlocked] = useState(false)
+  const [password, setPassword] = useState('')
+  const [loginError, setLoginError] = useState('')
+
   const [data, setData] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
-  useEffect(() => { fetchData() }, [])
+  useEffect(() => {
+    if (sessionStorage.getItem('jeruth_admin_unlocked') === 'true') {
+      setUnlocked(true)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (unlocked) fetchData()
+  }, [unlocked])
 
   async function fetchData() {
     setLoading(true)
@@ -19,6 +33,24 @@ export default function Admin() {
     if (err) { setError('Error al cargar respuestas.'); setLoading(false); return }
     setData(rows || [])
     setLoading(false)
+  }
+
+  function handleLogin(e) {
+    e.preventDefault()
+    if (password === ADMIN_PASSWORD) {
+      sessionStorage.setItem('jeruth_admin_unlocked', 'true')
+      setUnlocked(true)
+      setLoginError('')
+    } else {
+      setLoginError('Contraseña incorrecta.')
+    }
+  }
+
+  function handleLogout() {
+    sessionStorage.removeItem('jeruth_admin_unlocked')
+    setUnlocked(false)
+    setPassword('')
+    setData([])
   }
 
   // Aplana la data: una fila por cada iniciativa reportada
@@ -71,6 +103,36 @@ export default function Admin() {
     }
   }
 
+  // Pantalla de candado si no se ha ingresado la contraseña
+  if (!unlocked) {
+    return (
+      <div className="adm-login-page">
+        <form className="adm-login-card" onSubmit={handleLogin}>
+          <div className="adm-logo-mark adm-logo-mark--lg">J</div>
+          <h1 className="adm-login-title">Panel de resultados</h1>
+          <p className="adm-login-sub">Corporación Jeruth · Acceso restringido</p>
+
+          <label className="adm-login-label">Contraseña</label>
+          <input
+            className="adm-login-input"
+            type="password"
+            value={password}
+            onChange={e => setPassword(e.target.value)}
+            placeholder="••••••••"
+            autoFocus
+          />
+
+          {loginError && <p className="adm-login-error">{loginError}</p>}
+
+          <button className="adm-btn-download adm-login-btn" type="submit">
+            Ingresar
+          </button>
+        </form>
+      </div>
+    )
+  }
+
+  // Panel normal, ya desbloqueado
   return (
     <div className="adm-wrap">
       <header className="adm-header">
@@ -78,9 +140,14 @@ export default function Admin() {
           <div className="adm-logo-mark">J</div>
           <span>Corporación Jeruth <em>| Panel de resultados</em></span>
         </div>
-        <button className="adm-btn-download" onClick={downloadExcel} disabled={filas.length === 0}>
-          Descargar Excel
-        </button>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <button className="adm-btn-download" onClick={downloadExcel} disabled={filas.length === 0}>
+            Descargar Excel
+          </button>
+          <button className="adm-btn-logout" onClick={handleLogout}>
+            Cerrar sesión
+          </button>
+        </div>
       </header>
 
       <div className="adm-stats">
