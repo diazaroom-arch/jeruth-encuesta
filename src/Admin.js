@@ -3,28 +3,12 @@ import { supabase } from './supabase'
 import * as XLSX from 'xlsx'
 import './Admin.css'
 
-const CLAVE = 'mejoracontinua123'
-
 export default function Admin() {
-  const [autenticado, setAutenticado] = useState(false)
-  const [inputClave, setInputClave] = useState('')
-  const [errorClave, setErrorClave] = useState('')
   const [data, setData] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
-  useEffect(() => {
-    if (autenticado) fetchData()
-  }, [autenticado])
-
-  function handleLogin() {
-    if (inputClave === CLAVE) {
-      setAutenticado(true)
-      setErrorClave('')
-    } else {
-      setErrorClave('Contraseña incorrecta. Intenta nuevamente.')
-    }
-  }
+  useEffect(() => { fetchData() }, [])
 
   async function fetchData() {
     setLoading(true)
@@ -33,55 +17,59 @@ export default function Admin() {
       .select('*')
       .order('fecha_registro', { ascending: false })
     if (err) { setError('Error al cargar respuestas.'); setLoading(false); return }
-    setData(rows)
+    setData(rows || [])
     setLoading(false)
   }
 
+  // Aplana la data: una fila por cada iniciativa reportada
+  const filas = data.flatMap(r =>
+    (r.iniciativas && r.iniciativas.length > 0 ? r.iniciativas : [{ nombre: '—', objetivo: '—', estatus: '—' }])
+      .map(it => ({
+        nombre: r.nombre,
+        empresa: r.empresa,
+        iniciativa: it.nombre,
+        objetivo: it.objetivo,
+        estatus: it.estatus,
+        comentarios: r.comentarios,
+        fecha: r.fecha_registro,
+      }))
+  )
+
   function downloadExcel() {
-    const rows = data.map((r, i) => ({
+    const rows = filas.map((f, i) => ({
       '#': i + 1,
-      'Nombre completo': r.nombre,
-      'Empresa': r.empresa,
-      'Tiene proyecto': r.tiene_proyecto === 'si' ? 'Sí' : 'No',
-      'Descripción del proyecto': r.descripcion_proyecto || '—',
-      'Nivel del proyecto': r.nivel_proyecto || '—',
-      'Comentarios adicionales': r.comentarios || '—',
-      'Fecha de registro': new Date(r.fecha_registro).toLocaleString('es-PE'),
+      'Nombre completo': f.nombre,
+      'Unidad de negocio': f.empresa,
+      'Iniciativa': f.iniciativa,
+      'Objetivo': f.objetivo,
+      'Estatus': f.estatus,
+      'Comentarios adicionales': f.comentarios || '—',
+      'Fecha de registro': f.fecha ? new Date(f.fecha).toLocaleString('es-PE') : '—',
     }))
+
     const ws = XLSX.utils.json_to_sheet(rows)
-    const colWidths = [5, 30, 25, 15, 60, 20, 40, 22]
+    const colWidths = [5, 28, 22, 26, 50, 18, 32, 20]
     ws['!cols'] = colWidths.map(w => ({ wch: w }))
+
     const wb = XLSX.utils.book_new()
-    XLSX.utils.book_append_sheet(wb, ws, 'Respuestas')
-    XLSX.writeFile(wb, `Encuesta_Proyectos_Jeruth_${new Date().toLocaleDateString('es-PE').replace(/\//g, '-')}.xlsx`)
+    XLSX.utils.book_append_sheet(wb, ws, 'Iniciativas')
+    XLSX.writeFile(wb, `Encuesta_Iniciativas_Jeruth_${new Date().toLocaleDateString('es-PE').replace(/\//g, '-')}.xlsx`)
   }
 
-  const conProyecto = data.filter(r => r.tiene_proyecto === 'si').length
-  const sinProyecto = data.filter(r => r.tiene_proyecto === 'no').length
+  const totalRespuestas = data.length
+  const totalIniciativas = data.reduce((acc, r) => acc + (r.iniciativas ? r.iniciativas.length : 0), 0)
+  const implementadas = filas.filter(f => f.estatus === 'Ya implementado').length
+  const promedio = totalRespuestas > 0 ? (totalIniciativas / totalRespuestas).toFixed(1) : 0
 
-  if (!autenticado) return (
-    <div className="adm-login-wrap">
-      <div className="adm-login-card">
-        <div className="adm-logo" style={{ marginBottom: '1.5rem' }}>
-          <div className="adm-logo-mark">J</div>
-          <span>Corporación Jeruth <em>| Panel de resultados</em></span>
-        </div>
-        <h2 style={{ fontSize: '16px', fontWeight: 600, marginBottom: '0.375rem', color: '#1a1a18' }}>Acceso restringido</h2>
-        <p style={{ fontSize: '13px', color: '#888780', marginBottom: '1.25rem' }}>Ingresa la contraseña para ver los resultados de la encuesta.</p>
-        <input
-          className="adm-login-input"
-          type="password"
-          placeholder="Contraseña"
-          value={inputClave}
-          onChange={e => { setInputClave(e.target.value); setErrorClave('') }}
-          onKeyDown={e => e.key === 'Enter' && handleLogin()}
-          autoFocus
-        />
-        {errorClave && <p className="adm-login-error">{errorClave}</p>}
-        <button className="adm-btn-login" onClick={handleLogin}>Ingresar</button>
-      </div>
-    </div>
-  )
+  function badgeClass(estatus) {
+    switch (estatus) {
+      case 'Ya implementado': return 'adm-badge-yes'
+      case 'En desarrollo': return 'adm-badge-dev'
+      case 'En planificación': return 'adm-badge-plan'
+      case 'Idea inicial': return 'adm-badge-idea'
+      default: return 'adm-badge-no'
+    }
+  }
 
   return (
     <div className="adm-wrap">
@@ -90,63 +78,58 @@ export default function Admin() {
           <div className="adm-logo-mark">J</div>
           <span>Corporación Jeruth <em>| Panel de resultados</em></span>
         </div>
-        <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-          <button className="adm-btn-refresh" onClick={fetchData}>Actualizar</button>
-          <button className="adm-btn-download" onClick={downloadExcel} disabled={data.length === 0}>Descargar Excel</button>
-        </div>
+        <button className="adm-btn-download" onClick={downloadExcel} disabled={filas.length === 0}>
+          Descargar Excel
+        </button>
       </header>
 
       <div className="adm-stats">
         <div className="adm-stat">
-          <div className="adm-stat-num">{data.length}</div>
-          <div className="adm-stat-label">Respuestas totales</div>
+          <div className="adm-stat-num">{totalRespuestas}</div>
+          <div className="adm-stat-label">Colaboradores que respondieron</div>
         </div>
         <div className="adm-stat">
-          <div className="adm-stat-num">{conProyecto}</div>
-          <div className="adm-stat-label">Con proyecto</div>
+          <div className="adm-stat-num">{totalIniciativas}</div>
+          <div className="adm-stat-label">Iniciativas registradas</div>
         </div>
         <div className="adm-stat">
-          <div className="adm-stat-num">{sinProyecto}</div>
-          <div className="adm-stat-label">Sin proyecto</div>
+          <div className="adm-stat-num">{implementadas}</div>
+          <div className="adm-stat-label">Ya implementadas</div>
         </div>
         <div className="adm-stat">
-          <div className="adm-stat-num">{data.length > 0 ? Math.round(conProyecto / data.length * 100) : 0}%</div>
-          <div className="adm-stat-label">Participación activa</div>
+          <div className="adm-stat-num">{promedio}</div>
+          <div className="adm-stat-label">Iniciativas por persona (prom.)</div>
         </div>
       </div>
 
       {loading && <p className="adm-msg">Cargando respuestas...</p>}
       {error && <p className="adm-msg adm-error">{error}</p>}
-      {!loading && data.length === 0 && <p className="adm-msg">Aún no hay respuestas registradas.</p>}
+      {!loading && filas.length === 0 && <p className="adm-msg">Aún no hay respuestas registradas.</p>}
 
-      {!loading && data.length > 0 && (
+      {!loading && filas.length > 0 && (
         <div className="adm-table-wrap">
           <table className="adm-table">
             <thead>
               <tr>
                 <th>#</th>
                 <th>Nombre</th>
-                <th>Empresa</th>
-                <th>¿Tiene proyecto?</th>
-                <th>Descripción</th>
-                <th>Nivel</th>
+                <th>Unidad</th>
+                <th>Iniciativa</th>
+                <th>Objetivo</th>
+                <th>Estatus</th>
                 <th>Fecha</th>
               </tr>
             </thead>
             <tbody>
-              {data.map((r, i) => (
-                <tr key={r.id}>
+              {filas.map((f, i) => (
+                <tr key={i}>
                   <td>{i + 1}</td>
-                  <td><strong>{r.nombre}</strong></td>
-                  <td>{r.empresa}</td>
-                  <td>
-                    <span className={`adm-badge ${r.tiene_proyecto === 'si' ? 'adm-badge-yes' : 'adm-badge-no'}`}>
-                      {r.tiene_proyecto === 'si' ? 'Sí' : 'No'}
-                    </span>
-                  </td>
-                  <td className="adm-td-desc">{r.descripcion_proyecto || <em>—</em>}</td>
-                  <td>{r.nivel_proyecto || <em>—</em>}</td>
-                  <td className="adm-td-date">{new Date(r.fecha_registro).toLocaleDateString('es-PE')}</td>
+                  <td><strong>{f.nombre}</strong></td>
+                  <td>{f.empresa}</td>
+                  <td>{f.iniciativa}</td>
+                  <td className="adm-td-desc">{f.objetivo}</td>
+                  <td><span className={`adm-badge ${badgeClass(f.estatus)}`}>{f.estatus}</span></td>
+                  <td className="adm-td-date">{f.fecha ? new Date(f.fecha).toLocaleDateString('es-PE') : '—'}</td>
                 </tr>
               ))}
             </tbody>
