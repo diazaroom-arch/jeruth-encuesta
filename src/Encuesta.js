@@ -9,7 +9,7 @@ const EMPRESAS = [
   'Panorama Outsourcing',
   'Lukers',
   'Texcorp',
-  'Éli',
+  'Él',
   'Up grade',
   'Llave en mano',
   'Primatex',
